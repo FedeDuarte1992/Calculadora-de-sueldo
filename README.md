@@ -16,6 +16,7 @@ Un sistema web completo para calcular salarios basado en diferentes modalidades 
   - Horas de feriado
   - Adicional sobre básico
 - Cálculo de presentismo configurable
+- Sección desplegable "Detalle" (en todas las calculadoras de sueldo) con el desglose estilo recibo: concepto, unidad, base y monto, más descuentos (jubilación, PAMI, obra social, cuota sindical, F.A.S.), redondeo y sueldo neto. El modelo de cálculo vive en `recibo.js`.
 
 ### Cálculo por Día
 - Registro de asistencia diaria
@@ -25,6 +26,11 @@ Un sistema web completo para calcular salarios basado en diferentes modalidades 
 - Calendario interactivo
 - Cálculo de quincenas
 - Manejo de feriados
+
+### Cálculo por Quincena
+- Selección de turnos por semana y presentismo
+- Feriados trabajados o no trabajados en días con jornada prevista: los primeros suman horas de feriado y los segundos reemplazan la jornada
+- Un domingo nocturno al cierre se divide en 2 horas en la quincena y 6 en la siguiente; al calcular la siguiente, marcá el domingo anterior si fue feriado
 
 ### Calculadora de Adicional sobre Básico
 - Cálculo de porcentajes de adicional sobre el sueldo básico
@@ -38,12 +44,15 @@ Calcular sueldo/
 ├── index.html              # Página principal
 ├── calculo_hora.html        # Cálculo por horas
 ├── calcular_dia.html        # Control de asistencia y cálculo por día
+├── calcular_quincena.html   # Cálculo por quincena
 ├── calculadora_adicional.html # Calculadora de adicional
 ├── calcular_calendario.html  # Cálculo por calendario
 ├── style.css               # Estilos principales
 ├── script.js               # Script principal (cálculo por día)
 ├── script_hora.js          # Script para cálculo por horas
 ├── script_calendario.js    # Script para cálculo por calendario
+├── script_quincena.js      # Script para cálculo por quincena
+├── recibo.js               # Modelo compartido del recibo
 ├── salary-data.js          # Tablas salariales y adicionales compartidas
 ├── utils.js                # Utilidades comunes
 └── README.md               # Este archivo
@@ -110,7 +119,7 @@ Para modificar valores:
 2. Actualiza las tablas según el convenio vigente
 3. Los cambios se aplicarán automáticamente
 
-Las pruebas de tabla y cálculo del calendario se ejecutan con `node test_calendario.js`.
+Las pruebas se ejecutan con `node test_calendario.js` y `node test_quincena.js`.
 
 ## 📱 Compatibilidad
 
@@ -162,9 +171,6 @@ Para reportar errores o sugerir mejoras:
 
 Este proyecto es de uso libre para fines educativos y personales.
 
-## 👨‍💻 Desarrollo
-
-Desarrollado con ❤️ por tu asistente IA.
 
 ### Contribuir
 1. Mantén la estructura de archivos existente

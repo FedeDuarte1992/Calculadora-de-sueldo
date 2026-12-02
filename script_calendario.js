@@ -368,101 +368,42 @@ function getMonthKey(monthNumber, year) {
 
 // Función de cálculo específica para calendario
 function calcularSalarioCalendario(datos) {
-    let total = 0;
     // Permitir pasar monthKey desde el llamador; si no se pasa, usar el mes actual
     const monthKey = datos.monthKey || getMonthKey(new Date().getMonth() + 1, new Date().getFullYear());
     const valorAntiguedad = datos.antiguedadAnios ? (valoresAntiguedad[datos.antiguedadAnios] ? (valoresAntiguedad[datos.antiguedadAnios][monthKey] || 0) : 0) : 0;
-    
-    // Calcular horas normales
-    let montoNormales = 0;
-    if (datos.horasNormales > 0) {
-        montoNormales = datos.horasNormales * datos.valorHora;
-        total += montoNormales;
-    }
-    
-    // Calcular horas nocturnas
-    let montoNocturnas = 0;
-    if (datos.horasNocturnas > 0) {
-        montoNocturnas = datos.horasNocturnas * (datos.valorHora * 1.3);
-        total += montoNocturnas;
-    }
-    
-    // Calcular antigüedad sobre horas normales y nocturnas
-    const totalHorasBasicas = datos.horasNormales + datos.horasNocturnas;
-    let montoAntiguedad = 0;
-    if (totalHorasBasicas > 0 && valorAntiguedad > 0) {
-        montoAntiguedad = totalHorasBasicas * valorAntiguedad;
-        total += montoAntiguedad;
-    }
-    
-    // Calcular adicional sobre básico
-    const sumaBase = montoNormales + montoNocturnas;
-    let montoAdicional = 0;
-    if (datos.adicionalPorcentaje > 0 && sumaBase > 0) {
-        montoAdicional = sumaBase * (datos.adicionalPorcentaje / 100);
-        total += montoAdicional;
-    }
-    
-    // Calcular horas 100% (sábado)
-    if (datos.horasSabado > 0) {
-        const base = datos.valorHora + valorAntiguedad;
-        const monto = datos.horasSabado * base * 1.2 * 2;
-        total += monto;
-    }
-    
-    // Calcular horas nocturnas 50%
-    if (datos.horasNocturnas50 > 0) {
-        const nocturnidad = datos.valorHora * 0.3;
-        const subtotal = datos.valorHora + valorAntiguedad + nocturnidad;
-        const baseFinal = subtotal * 1.2045;
-        const monto = datos.horasNocturnas50 * baseFinal * 1.5;
-        total += monto;
-    }
-    
-    // Calcular horas nocturnas 100%
-    if (datos.horasNocturnas100 > 0) {
-        const nocturnidad = datos.valorHora * 0.3;
-        const subtotal = datos.valorHora + valorAntiguedad + nocturnidad;
-        const baseFinal = subtotal * 1.2045;
-        const monto = datos.horasNocturnas100 * baseFinal * 2;
-        total += monto;
-    }
-    
-    // Calcular horas de feriado
-    if (datos.horasFeriado > 0) {
-        const valorHoraFeriado = (datos.valorHora + valorAntiguedad) * 1.2;
-        const montoFeriado = datos.horasFeriado * valorHoraFeriado;
-        total += montoFeriado;
-    }
-    
-    // Calcular horas al 50% (extras)
-    if (datos.horas50 > 0) {
-        const monto = datos.horas50 * datos.valorHora * 1.5;
-        total += monto;
-    }
-    
-    // Calcular presentismo (monto separado para desglose)
-    let montoPresentismo = 0;
-    if (datos.presentismo > 0) {
-        montoPresentismo = total * datos.presentismo;
-        total += montoPresentismo;
-    }
-    
-    const totalSinRetenciones = total;
-    const totalACobrar = total * 0.8;
-    
+
+    // exacto: el total diario no se redondea; el redondeo se aplica al total de cada quincena
+    const recibo = calcularRecibo({
+        valorHora: datos.valorHora,
+        valorAntiguedad: valorAntiguedad,
+        adicionalPct: datos.adicionalPorcentaje,
+        presentismoPct: datos.presentismo,
+        horas: {
+            normales: datos.horasNormales,
+            nocturnas: datos.horasNocturnas,
+            sabado100: datos.horasSabado,
+            noc50: datos.horasNocturnas50,
+            noc100: datos.horasNocturnas100,
+            feriado: datos.horasFeriado,
+            extras50: datos.horas50
+        }
+    }, { exacto: true });
+    const c = recibo.porClave;
+
     return {
-        totalSinRetenciones: totalSinRetenciones,
-        totalACobrar: totalACobrar,
+        totalSinRetenciones: recibo.bruto,
+        totalACobrar: recibo.netoExacto,
+        valorAntiguedad: valorAntiguedad,
         desglose: {
-            normales: montoNormales,
-            nocturnas: montoNocturnas,
-            antiguedad: montoAntiguedad,
-            adicional: montoAdicional,
-            presentismo: montoPresentismo
+            normales: c.basico.monto,
+            nocturnas: c.nocturno.monto,
+            antiguedad: c.antiguedad.monto,
+            adicional: c.adicional.monto,
+            presentismo: c.presentismo.monto,
+            aCuenta: c.aCuenta.monto
         }
     };
-} 
+}
 
 // Asignar turno actual a días seleccionados
 function assignTurnToSelectedDays() {
@@ -572,6 +513,21 @@ function calculateSelected() {
             horasExtras: horasExtras,
             totalDia: resultado.totalACobrar,
             desglose: resultado.desglose,
+            tramo: {
+                valorHora: valorHora,
+                valorAntiguedad: resultado.valorAntiguedad,
+                horas: {
+                    normales: hours.normales,
+                    nocturnas: hours.nocturnas,
+                    sabado100: hours.sabado,
+                    noc50: hours.nocturnas50,
+                    noc100: hours.nocturnas100,
+                    feriado: hours.feriado,
+                    extras50: horasExtras
+                }
+            },
+            adicional: adicional,
+            presentismo: presentismo,
             turno: turno,
             quincena: day <= 15 ? 'primera' : 'segunda',
             mes: month,
@@ -596,8 +552,8 @@ function mostrarResultados(detallesPorDia) {
     const detailsDiv = document.getElementById('calculation-details');
     
     // Agrupar por quincenas y desglose detallado
-    const primeraQuincena = { dias: 0, total: 0, desglose: {} };
-    const segundaQuincena = { dias: 0, total: 0, desglose: {} };
+    const primeraQuincena = { dias: 0, total: 0, desglose: {}, lista: [] };
+    const segundaQuincena = { dias: 0, total: 0, desglose: {}, lista: [] };
     let totalGeneral = 0;
     
     detallesPorDia.forEach(dia => {
@@ -620,6 +576,7 @@ function mostrarResultados(detallesPorDia) {
         const quincena = dia.quincena === 'primera' ? primeraQuincena : segundaQuincena;
         quincena.dias++;
         quincena.total += dia.totalDia;
+        quincena.lista.push(dia);
         
         // Inicializar desglose si no existe
         if (!quincena.desglose[tipoDia]) {
@@ -644,6 +601,21 @@ function mostrarResultados(detallesPorDia) {
         }
     });
     
+    // Recibo agregado: las retenciones y el redondeo se calculan sobre el total de cada período
+    const reciboDe = lista => calcularRecibo({
+        tramos: lista.map(d => d.tramo),
+        adicionalPct: lista[0].adicional,
+        presentismoPct: lista[0].presentismo
+    });
+    [primeraQuincena, segundaQuincena].forEach(q => {
+        if (q.dias > 0) {
+            q.recibo = reciboDe(q.lista);
+            q.total = q.recibo.neto;
+        }
+    });
+    const reciboGeneral = reciboDe(detallesPorDia);
+    totalGeneral = reciboGeneral.neto;
+
     // Obtener mes para suma no remunerativa
     const primerDia = detallesPorDia[0];
     let sumaNoRemun = 0;
@@ -705,6 +677,7 @@ function mostrarResultados(detallesPorDia) {
                     <strong>Desglose detallado:</strong><br>
                     ${generarDesgloseHTML(primeraQuincena.desglose)}
                 </div>
+                ${renderDetalleRecibo(primeraQuincena.recibo)}
             </div>
         `;
     }
@@ -723,6 +696,7 @@ function mostrarResultados(detallesPorDia) {
                     <strong>Desglose detallado:</strong><br>
                     ${generarDesgloseHTML(segundaQuincena.desglose)}
                 </div>
+                ${renderDetalleRecibo(segundaQuincena.recibo)}
             </div>
         `;
     }
@@ -735,6 +709,7 @@ function mostrarResultados(detallesPorDia) {
             <p>Total con suma no remunerativa: <strong>$${(totalGeneral + sumaNoRemun).toLocaleString('es-AR', {minimumFractionDigits: 2})}</strong></p>
             ${sumaNoRemunDiferida > 0 ? `<p>Suma no remunerativa diferida a enero 2027: <strong>$${sumaNoRemunDiferida.toLocaleString('es-AR')}</strong></p>` : ''}
             <p>Días trabajados: <strong>${detallesPorDia.length}</strong></p>
+            ${renderDetalleRecibo(reciboGeneral)}
         </div>
     `;
     

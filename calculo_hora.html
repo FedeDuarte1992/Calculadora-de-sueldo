@@ -12,6 +12,7 @@
         <nav class="main-nav">
             <a href="index.html" class="nav-link nav-logo">🏠 Inicio</a>
             <a href="calculo_hora.html" class="nav-link active">⏰ Calcular por hora</a>
+            <a href="calcular_quincena.html" class="nav-link">📋 Calcular quincena</a>
             <a href="calcular_calendario.html" class="nav-link">📅 Calcular calendario</a>
             <a href="calculadora_adicional.html" class="nav-link">➕ Adicional sobre básico</a>
         </nav>
@@ -148,8 +149,8 @@
                             <span class="help-dot" tabindex="0">?</span>
                             <span class="tooltip" id="tooltip-adic">
                                 Ingresá el porcentaje de adicional sobre el básico que corresponde.<br><br>
-                                El adicional se calcula como ese porcentaje aplicado a la suma de horas normales y horas nocturnas.<br><br>
-                                <b>adicional = (horas normales + horas nocturnas) × (porcentaje / 100)</b>
+                                El adicional se calcula como ese porcentaje aplicado a la suma de sueldo básico, sueldo nocturno y antigüedad.<br><br>
+                                <b>adicional = (básico + nocturno + antigüedad) × (porcentaje / 100)</b>
                             </span>
                         </span>
                         <a href="calculadora_adicional.html" class="calc-link" title="Ir a calculadora de adicional sobre básico" tabindex="0">Abrir</a>
@@ -253,6 +254,7 @@
     <!-- SCRIPTS -->
     <script src="utils.js"></script>
     <script src="salary-data.js"></script>
+    <script src="recibo.js"></script>
     <script src="script_hora.js"></script>
     
     <!-- SCRIPT DE EFECTOS VISUALES -->

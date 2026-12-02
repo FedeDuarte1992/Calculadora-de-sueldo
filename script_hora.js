@@ -136,33 +136,6 @@ function obtenerValorAntiguedad(anos, mes = null) {
 }
 
 /**
- * Calcula el monto para horas de sábado (100%)
- * @param {number} horas - Cantidad de horas
- * @param {number} valorHora - Valor base por hora
- * @param {number} valorAntiguedad - Valor de antigüedad
- * @returns {number} Monto calculado
- */
-function calcularHorasSabado(horas, valorHora, valorAntiguedad) {
-    const base = valorHora + valorAntiguedad;
-    return horas * base * 1.2 * 2; // (base + 20%) * 2
-}
-
-/**
- * Calcula el monto para horas nocturnas extras (50% o 100%)
- * @param {number} horas - Cantidad de horas
- * @param {number} valorHora - Valor base por hora
- * @param {number} valorAntiguedad - Valor de antigüedad
- * @param {number} multiplicador - 1.5 para 50%, 2 para 100%
- * @returns {number} Monto calculado
- */
-function calcularHorasNocturnasExtras(horas, valorHora, valorAntiguedad, multiplicador) {
-    const nocturnidad = valorHora * 0.3;
-    const subtotal = valorHora + valorAntiguedad + nocturnidad;
-    const baseFinal = subtotal * 1.2045; // + 20.45%
-    return horas * baseFinal * multiplicador;
-}
-
-/**
  * Obtiene todos los valores de entrada de una vez
  * @returns {Object} Objeto con todos los valores de entrada
  */
@@ -213,8 +186,6 @@ function setModoManual(activar) {
     
     if (!activar) {
         valorHoraManualInput.value = '';
-        document.getElementById('categoria').value = '';
-        document.getElementById('mes').value = '';
     }
     actualizarBonoLabel();
     
@@ -238,88 +209,44 @@ function calcularTotal() {
     }
 
     // Variables para el cálculo
-    let total = 0;
-    let desglose = [];
+    const desglose = [];
     const mesSeleccionado = document.getElementById('mes').value;
     const valorAntiguedad = obtenerValorAntiguedad(datos.antiguedadAnios, mesSeleccionado);
 
-    // Calcular horas normales
-    let montoNormales = 0;
-    if (datos.horasNormales > 0) {
-        montoNormales = datos.horasNormales * datos.valorHora;
-        desglose.push(`<div class="desglose-item">Normales: ${datos.horasNormales}h × $${formatearNumero(datos.valorHora)} = <b>$${formatearNumero(montoNormales)}</b></div>`);
-        total += montoNormales;
-    }
+    const recibo = calcularRecibo({
+        valorHora: datos.valorHora,
+        valorAntiguedad: valorAntiguedad,
+        adicionalPct: datos.adicionalPorcentaje,
+        presentismoPct: datos.presentismo,
+        horas: {
+            normales: datos.horasNormales,
+            nocturnas: datos.horasNocturnas,
+            sabado100: datos.horasSabado,
+            noc50: datos.horasNocturnas50,
+            noc100: datos.horasNocturnas100,
+            feriado: datos.horasFeriado,
+            extras50: datos.horas50
+        }
+    });
+    const c = recibo.porClave;
+    const aprox = '<span class="aprox-icon" title="Valor aproximado">~</span>';
+    const item = (texto, monto, clase = '', sep = ' = ') =>
+        desglose.push(`<div class="desglose-item${clase}">${texto}${sep}<b>$${formatearNumero(monto)}</b></div>`);
 
-    // Calcular horas nocturnas
-    let montoNocturnas = 0;
-    if (datos.horasNocturnas > 0) {
-        montoNocturnas = datos.horasNocturnas * (datos.valorHora * 1.3);
-        desglose.push(`<div class="desglose-item">Nocturnas: ${datos.horasNocturnas}h × $${formatearNumero(datos.valorHora * 1.3)} = <b>$${formatearNumero(montoNocturnas)}</b></div>`);
-        total += montoNocturnas;
-    }
+    if (c.basico.monto > 0) item(`Normales: ${datos.horasNormales}h × $${formatearNumero(datos.valorHora)}`, c.basico.monto);
+    if (c.nocturno.monto > 0) item(`Nocturnas: ${datos.horasNocturnas}h × $${formatearNumero(datos.valorHora * 1.3)}`, c.nocturno.monto);
+    if (c.antiguedad.monto > 0) item(`Antigüedad: ${c.antiguedad.unidad}h × $${formatearNumero(valorAntiguedad)}`, c.antiguedad.monto);
+    if (c.adicional.monto > 0) item(`Adicional sobre básico (${datos.adicionalPorcentaje}%) ${aprox}`, c.adicional.monto, '', ': ');
+    if (c.sabado100.monto > 0) item(`Horas 100% (sábado): ${datos.horasSabado}h × [($${formatearNumero(datos.valorHora + valorAntiguedad)} + 20%) × 2]`, c.sabado100.monto);
+    if (c.noc50.monto > 0) item(`Nocturnas 50% ${aprox}: ${datos.horasNocturnas50}h × [Base + 20.45% + 50%]`, c.noc50.monto);
+    if (c.noc100.monto > 0) item(`Nocturnas 100% ${aprox}: ${datos.horasNocturnas100}h × [Base + 20.45% + 100%]`, c.noc100.monto);
+    if (c.feriados.monto > 0) item(`Horas Feriado: ${datos.horasFeriado}h × $${formatearNumero((datos.valorHora + valorAntiguedad) * 1.2)}`, c.feriados.monto);
+    if (c.extras50.monto > 0) item(`Horas 50%: ${datos.horas50}h × $${formatearNumero(datos.valorHora)} × 1.5`, c.extras50.monto);
+    if (c.presentismo.monto > 0) item(`Presentismo (${(datos.presentismo * 100).toFixed(0)}%)`, c.presentismo.monto, ' presentismo-item', ': ');
+    if (c.aCuenta.monto > 0) item(`A cta. futuros aumentos (${RECIBO_CONFIG.A_CUENTA_PCT}% del presentismo)`, c.aCuenta.monto, '', ': ');
 
-    // Calcular antigüedad sobre horas normales y nocturnas
-    const totalHorasBasicas = datos.horasNormales + datos.horasNocturnas;
-    if (totalHorasBasicas > 0 && valorAntiguedad > 0) {
-        const montoAntiguedad = totalHorasBasicas * valorAntiguedad;
-        desglose.push(`<div class="desglose-item">Antigüedad: ${totalHorasBasicas}h × $${formatearNumero(valorAntiguedad)} = <b>$${formatearNumero(montoAntiguedad)}</b></div>`);
-        total += montoAntiguedad;
-    }
-
-    // Calcular adicional sobre básico
-    const sumaBase = montoNormales + montoNocturnas;
-    if (datos.adicionalPorcentaje > 0 && sumaBase > 0) {
-        const adicionalBasico = sumaBase * (datos.adicionalPorcentaje / 100);
-        desglose.push(`<div class="desglose-item">Adicional sobre básico (${datos.adicionalPorcentaje}%) <span class="aprox-icon" title="Valor aproximado">~</span>: <b>$${formatearNumero(adicionalBasico)}</b></div>`);
-        total += adicionalBasico;
-    }
-
-    // Calcular horas 100% (sábado)
-    if (datos.horasSabado > 0) {
-        const monto = calcularHorasSabado(datos.horasSabado, datos.valorHora, valorAntiguedad);
-        desglose.push(`<div class="desglose-item">Horas 100% (sábado): ${datos.horasSabado}h × [($${formatearNumero(datos.valorHora + valorAntiguedad)} + 20%) × 2] = <b>$${formatearNumero(monto)}</b></div>`);
-        total += monto;
-    }
-
-    // Calcular horas nocturnas 50%
-    if (datos.horasNocturnas50 > 0) {
-        const monto = calcularHorasNocturnasExtras(datos.horasNocturnas50, datos.valorHora, valorAntiguedad, 1.5);
-        desglose.push(`<div class="desglose-item">Nocturnas 50% <span class="aprox-icon" title="Valor aproximado">~</span>: ${datos.horasNocturnas50}h × [Base + 20.45% + 50%] = <b>$${formatearNumero(monto)}</b></div>`);
-        total += monto;
-    }
-
-    // Calcular horas nocturnas 100%
-    if (datos.horasNocturnas100 > 0) {
-        const monto = calcularHorasNocturnasExtras(datos.horasNocturnas100, datos.valorHora, valorAntiguedad, 2);
-        desglose.push(`<div class="desglose-item">Nocturnas 100% <span class="aprox-icon" title="Valor aproximado">~</span>: ${datos.horasNocturnas100}h × [Base + 20.45% + 100%] = <b>$${formatearNumero(monto)}</b></div>`);
-        total += monto;
-    }
-
-    // Calcular horas de feriado
-    if (datos.horasFeriado > 0) {
-        const valorHoraFeriado = (datos.valorHora + valorAntiguedad) * 1.2;
-        const montoFeriado = datos.horasFeriado * valorHoraFeriado;
-        desglose.push(`<div class="desglose-item">Horas Feriado: ${datos.horasFeriado}h × $${formatearNumero(valorHoraFeriado)} = <b>$${formatearNumero(montoFeriado)}</b></div>`);
-        total += montoFeriado;
-    }
-
-    // Calcular horas al 50%
-    if (datos.horas50 > 0) {
-        const monto = datos.horas50 * datos.valorHora * 1.5;
-        desglose.push(`<div class="desglose-item">Horas 50%: ${datos.horas50}h × $${formatearNumero(datos.valorHora)} × 1.5 = <b>$${formatearNumero(monto)}</b></div>`);
-        total += monto;
-    }
-
-    // Calcular presentismo
-    if (datos.presentismo > 0) {
-        const montoPresentismo = total * datos.presentismo;
-        desglose.push(`<div class="desglose-item presentismo-item">Presentismo (${(datos.presentismo*100).toFixed(0)}%): <b>$${formatearNumero(montoPresentismo)}</b></div>`);
-        total += montoPresentismo;
-    }
-
-    // Calcular total a cobrar (total sin retenciones menos 20%)
-    const totalACobrar = total * 0.8;
+    const total = recibo.bruto;
+    const totalACobrar = recibo.neto;
     
     // Obtener valor del bono
     const mesBono = document.getElementById('mes').value;
@@ -329,7 +256,9 @@ function calcularTotal() {
     const totalConBono = totalACobrar + bono;
     
     // Mostrar resultados
-    document.getElementById('desglose-hora').innerHTML = desglose.length ? desglose.join('') : '';
+    const contenedorDesglose = document.getElementById('desglose-hora');
+    const detalleAbierto = detalleReciboAbierto(contenedorDesglose);
+    contenedorDesglose.innerHTML = desglose.join('') + renderDetalleRecibo(recibo, { abierto: detalleAbierto });
     
     let resultadoHTML = `
         Total sin retenciones: <b>$${total.toLocaleString('es-AR', {minimumFractionDigits:2, maximumFractionDigits:2})}</b><br>
@@ -500,6 +429,7 @@ function inicializar() {
     const primerAntiguedadBtn = document.querySelector('.antiguedad-btn');
     if (primerAntiguedadBtn) {
         primerAntiguedadBtn.classList.add('active');
+        document.getElementById('antiguedad').value = primerAntiguedadBtn.dataset.value;
     }
     
     // Activar primer botón de presentismo por defecto
@@ -566,19 +496,19 @@ function loadSavedConfiguration() {
         // Restaurar categoría
         if (config.categoria) {
             document.getElementById('categoria').value = config.categoria;
-            document.querySelector(`[data-value="${config.categoria}"]`)?.classList.add('active');
+            document.querySelector(`.categoria-btn[data-value="${config.categoria}"]`)?.classList.add('active');
         }
         
         // Restaurar mes
         if (config.mes) {
             document.getElementById('mes').value = config.mes;
-            document.querySelector(`[data-value="${config.mes}"]`)?.classList.add('active');
+            document.querySelector(`.mes-btn[data-value="${config.mes}"]`)?.classList.add('active');
         }
         
         // Restaurar antigüedad
         if (config.antiguedad) {
             document.getElementById('antiguedad').value = config.antiguedad;
-            document.querySelector(`[data-value="${config.antiguedad}"]`)?.classList.add('active');
+            document.querySelector(`.antiguedad-btn[data-value="${config.antiguedad}"]`)?.classList.add('active');
         }
         
         // Restaurar adicional básico
@@ -589,7 +519,7 @@ function loadSavedConfiguration() {
         // Restaurar presentismo
         if (config.presentismo) {
             document.getElementById('presentismo').value = config.presentismo;
-            document.querySelector(`[data-value="${config.presentismo}"]`)?.classList.add('active');
+            document.querySelector(`.presentismo-btn[data-value="${config.presentismo}"]`)?.classList.add('active');
         }
         
         // Restaurar bono

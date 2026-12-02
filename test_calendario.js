@@ -8,6 +8,7 @@ const context = {
 };
 vm.createContext(context);
 vm.runInContext(fs.readFileSync('salary-data.js', 'utf8'), context);
+vm.runInContext(fs.readFileSync('recibo.js', 'utf8'), context);
 vm.runInContext(fs.readFileSync('script_calendario.js', 'utf8'), context);
 
 const rates = JSON.parse(JSON.stringify(vm.runInContext(
@@ -54,9 +55,10 @@ const result = vm.runInContext(`calcularSalarioCalendario({
     monthKey: 'octubre26'
 })`, context);
 
-assert.equal(result.totalSinRetenciones, 36484.8);
-assert.ok(Math.abs(result.totalACobrar - 29187.84) < 1e-8);
+assert.equal(result.totalSinRetenciones, 38342.3);
+assert.equal(result.totalACobrar, 30673.84);
 assert.equal(result.desglose.antiguedad, 264);
+assert.equal(result.desglose.aCuenta, 1825.82);
 
 const dailyContext = {
     document: {

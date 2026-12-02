@@ -200,104 +200,35 @@ function obtenerHorasPorTurno(turno, dayOfWeek) {
  * CÁLCULO TOTAL USANDO LAS MISMAS FÓRMULAS QUE CALCULAR_HORA
  */
 function calcularTotalComoHora(datos) {
-    let total = 0;
-    const valorAntiguedad = datos.valorAntiguedad || 0;
-    
-    // Calcular horas normales
-    let montoNormales = 0;
-    if (datos.horasNormales > 0) {
-        montoNormales = datos.horasNormales * datos.valorHora;
-        total += montoNormales;
-    }
-    
-    // Calcular horas nocturnas
-    let montoNocturnas = 0;
-    if (datos.horasNocturnas > 0) {
-        montoNocturnas = datos.horasNocturnas * (datos.valorHora * 1.3);
-        total += montoNocturnas;
-    }
-    
-    // Calcular antigüedad sobre horas normales y nocturnas
-    const totalHorasBasicas = datos.horasNormales + datos.horasNocturnas;
-    if (totalHorasBasicas > 0 && valorAntiguedad > 0) {
-        const montoAntiguedad = totalHorasBasicas * valorAntiguedad;
-        total += montoAntiguedad;
-    }
-    
-    // Calcular adicional sobre básico
-    const sumaBase = montoNormales + montoNocturnas;
-    if (datos.adicionalPorcentaje > 0 && sumaBase > 0) {
-        const adicionalBasico = sumaBase * (datos.adicionalPorcentaje / 100);
-        total += adicionalBasico;
-    }
-    
-    // Calcular horas 100% (sábado)
-    if (datos.horasSabado > 0) {
-        const base = datos.valorHora + valorAntiguedad;
-        const monto = datos.horasSabado * base * 1.2 * 2;
-        total += monto;
-    }
-    
-    // Calcular horas nocturnas 50%
-    if (datos.horasNocturnas50 > 0) {
-        const nocturnidad = datos.valorHora * 0.3;
-        const subtotal = datos.valorHora + valorAntiguedad + nocturnidad;
-        const baseFinal = subtotal * 1.2045;
-        const monto = datos.horasNocturnas50 * baseFinal * 1.5;
-        total += monto;
-    }
-    
-    // Calcular horas nocturnas 100%
-    if (datos.horasNocturnas100 > 0) {
-        const nocturnidad = datos.valorHora * 0.3;
-        const subtotal = datos.valorHora + valorAntiguedad + nocturnidad;
-        const baseFinal = subtotal * 1.2045;
-        const monto = datos.horasNocturnas100 * baseFinal * 2;
-        total += monto;
-    }
-    
-    // Calcular horas de feriado
-    if (datos.horasFeriado > 0) {
-        const valorHoraFeriado = (datos.valorHora + valorAntiguedad) * 1.2;
-        const montoFeriado = datos.horasFeriado * valorHoraFeriado;
-        total += montoFeriado;
-    }
-    
-    // Calcular horas al 50% (extras)
-    if (datos.horas50 > 0) {
-        const monto = datos.horas50 * datos.valorHora * 1.5;
-        total += monto;
-    }
-    
-    // Calcular presentismo
-    if (datos.presentismo > 0) {
-        const montoPresentismo = total * datos.presentismo;
-        total += montoPresentismo;
-    }
-    
-    // Generar desglose para mostrar en UI
-    let detallesHTML = '<strong>Total sin retenciones:</strong> $' + formatCurrency(total) + '<br>';
-    detallesHTML += '<strong>Total a cobrar:</strong> $' + formatCurrency(total * 0.8) + '<br><br>';
-    
-    if (datos.horasNormales > 0) detallesHTML += `Normales: ${datos.horasNormales}h × $${formatCurrency(datos.valorHora)} = $${formatCurrency(montoNormales)}<br>`;
-    if (datos.horasNocturnas > 0) detallesHTML += `Nocturnas: ${datos.horasNocturnas}h × $${formatCurrency(datos.valorHora * 1.3)} = $${formatCurrency(montoNocturnas)}<br>`;
-    if (totalHorasBasicas > 0 && valorAntiguedad > 0) detallesHTML += `Antigüedad: ${totalHorasBasicas}h × $${formatCurrency(valorAntiguedad)} = $${formatCurrency(totalHorasBasicas * valorAntiguedad)}<br>`;
-    if (datos.adicionalPorcentaje > 0) detallesHTML += `Adicional sobre básico (${datos.adicionalPorcentaje}%) ~: $${formatCurrency(sumaBase * (datos.adicionalPorcentaje / 100))}<br>`;
-    if (datos.presentismo > 0) detallesHTML += `Presentismo (${(datos.presentismo*100).toFixed(0)}%): $${formatCurrency(total * datos.presentismo / (1 + datos.presentismo))}`;
-    
+    const recibo = calcularRecibo({
+        valorHora: datos.valorHora,
+        valorAntiguedad: datos.valorAntiguedad || 0,
+        adicionalPct: datos.adicionalPorcentaje,
+        presentismoPct: datos.presentismo,
+        horas: {
+            normales: datos.horasNormales,
+            nocturnas: datos.horasNocturnas,
+            sabado100: datos.horasSabado,
+            noc50: datos.horasNocturnas50,
+            noc100: datos.horasNocturnas100,
+            feriado: datos.horasFeriado,
+            extras50: datos.horas50
+        }
+    }, { exacto: true });
+
     // Actualizar el contenedor de detalles
     const detailsContainer = document.getElementById('calculation-details');
     if (detailsContainer) {
-        detailsContainer.innerHTML = detallesHTML;
+        detailsContainer.innerHTML = renderTablaRecibo(recibo);
     }
-    
+
     // Mostrar botón de detalles
     const toggleBtn = document.getElementById('toggle-details-btn');
     if (toggleBtn) {
         toggleBtn.style.display = 'block';
     }
-    
-    return total * 0.8; // Retorna total a cobrar (sin retenciones)
+
+    return recibo.netoExacto; // Total a cobrar
 }
 
 /**
@@ -852,7 +783,8 @@ function saveWorkRecord(date, turno, jornadaHoras, extraHours, actualEntryTime, 
         hora_extra_nocturna: horaExtraNocturna,
         feriado_diurno: feriadoDiurno,
         feriado_nocturno: feriadoNocturno,
-        feriado: !!feriado
+        feriado: !!feriado,
+        adicional_basico: adicionalBasico
     };
     localStorage.setItem('workRecords', JSON.stringify(workRecords));
     generateCalendar();
@@ -1128,6 +1060,39 @@ function addRecordToHistory(recordText) {
     historyList.prepend(listItem);
 }
 
+/**
+ * Arma el recibo de un período a partir de los registros guardados,
+ * reconstruyendo las horas de cada día con las mismas reglas de turno.
+ */
+function reciboDeRegistros(records, start, end) {
+    const tramos = [];
+    for (const dateKey in records) {
+        const [y, m, d] = dateKey.split('-').map(Number);
+        const fecha = new Date(y, m - 1, d, 12, 0, 0);
+        if (fecha < start || fecha > end) continue;
+        const rec = records[dateKey];
+        if (!rec || rec.salario_diario_bruto === undefined) continue;
+
+        const esFeriado = rec.feriado || isFeriado(fecha);
+        const h = obtenerHorasPorTurno(esFeriado ? 'feriado' : rec.turno, fecha.getDay());
+        tramos.push({
+            valorHora: rec.valor_hora_base,
+            valorAntiguedad: rec.bonificacion_antiguedad,
+            adicionalPct: rec.adicional_basico || 0,
+            horas: {
+                normales: h.normales,
+                nocturnas: h.nocturnas,
+                sabado100: h.sabado,
+                noc50: h.nocturnas50,
+                noc100: h.nocturnas100,
+                feriado: h.feriado,
+                extras50: rec.horas_extras || 0
+            }
+        });
+    }
+    return calcularRecibo({ tramos, presentismoPct: 0.20 });
+}
+
 function calculateQuincenaTotal() {
     const currentMonth = currentCalendarDate.getMonth();
     const currentYear = currentCalendarDate.getFullYear();
@@ -1247,6 +1212,15 @@ function calculateQuincenaTotal() {
             }
         }
     }
+    // Los totales se recalculan con el modelo de recibo a partir de las horas de cada registro,
+    // para que coincidan con el detalle (adicional, presentismo y a cuenta de futuros aumentos).
+    const reciboPrimera = reciboDeRegistros(workRecords, primeraQuincenaStart, primeraQuincenaEnd);
+    const reciboSegunda = reciboDeRegistros(workRecords, segundaQuincenaStart, segundaQuincenaEnd);
+    const reciboMes = reciboDeRegistros(workRecords, mesStartDate, mesEndDate);
+    totalPrimera = reciboPrimera.bruto;
+    totalSegunda = reciboSegunda.bruto;
+    totalMes = reciboMes.bruto;
+
     function presentismoImpact(ausencias) {
         if (ausencias === 0) return ' (0 ausencias)';
         if (ausencias === 1) return ' (1 ausencia impacta presentismo)';
@@ -1261,6 +1235,7 @@ function calculateQuincenaTotal() {
             <p> días trabajados: <strong>${diasPrimera}</strong></p>
             <p>Ausencias: <strong>${ausenciasPrimera}</strong>${presentismoImpact(ausenciasPrimera)}</p>
             <div><strong>Detalle de horas y valores:</strong>${renderDetalle(detallePrimera)}</div>
+            ${renderDetalleRecibo(reciboPrimera)}
         </div>
         <div class="resumen-bloque resumen-segunda" style="border:2px solid #388e3c; border-radius:8px; margin-bottom:18px; background:linear-gradient(90deg,#e8f5e9 60%,#fafdff 100%); box-shadow:0 2px 8px #388e3c22; padding:12px 16px;">
             <h3 style="margin:0 0 8px 0; color:#388e3c;">Segunda Quincena (16 al fin de mes)</h3>
@@ -1271,6 +1246,7 @@ function calculateQuincenaTotal() {
             <p> días trabajados: <strong>${diasSegunda}</strong></p>
             <p>Ausencias: <strong>${ausenciasSegunda}</strong>${presentismoImpact(ausenciasSegunda)}</p>
             <div><strong>Detalle de horas y valores:</strong>${renderDetalle(detalleSegunda)}</div>
+            ${renderDetalleRecibo(reciboSegunda)}
         </div>
         <div class="resumen-bloque resumen-mes" style="border:2px solid #f9a825; border-radius:8px; background:linear-gradient(90deg,#fffde7 60%,#fffbe7 100%); box-shadow:0 2px 8px #f9a82522; padding:12px 16px;">
             <h3 style="margin:0 0 8px 0; color:#f9a825;">Resumen Mensual (${currentMonthName} ${currentYear})</h3>
@@ -1278,6 +1254,7 @@ function calculateQuincenaTotal() {
             <p> días trabajados: <strong>${diasMes}</strong></p>
             <p>Ausencias por tardanza: <strong>${ausenciasMes}</strong></p>
             <div><strong>Detalle de horas y valores:</strong>${renderDetalle(detalleMes)}</div>
+            ${renderDetalleRecibo(reciboMes)}
         </div>
         <div class="resumen-bloque resumen-calculos" style="border:2px solid #bdbdbd; border-radius:8px; background:linear-gradient(90deg,#f5f5f5 60%,#fafdff 100%); box-shadow:0 2px 8px #bdbdbd22; padding:12px 16px; margin-top:12px;">
             <h3 style="margin:0 0 8px 0; color:#616161;">Cálculos realizados</h3>
